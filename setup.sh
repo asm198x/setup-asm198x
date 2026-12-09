@@ -26,11 +26,13 @@ target() {
   esac
 }
 
+# Read from standard input: given a Windows path, sha256sum escapes its
+# backslashes and marks the line by putting one in front of the digest.
 sha256_of() {
   if command -v sha256sum > /dev/null; then
-    sha256sum "$1" | cut -d' ' -f1
+    sha256sum < "$1" | cut -d' ' -f1
   else
-    shasum -a 256 "$1" | cut -d' ' -f1
+    shasum -a 256 < "$1" | cut -d' ' -f1
   fi
 }
 
