@@ -1,0 +1,150 @@
+name: CI
+
+# The action is its own test: every job installs Asm198x with it and
+# assembles a fixture whose bytes are known.
+on:
+  push:
+    branches:
+      - main
+  pull_request:
+
+concurrency:
+  group: ci-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  lint:
+    name: Script lint
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: Check the install script
+        run: shellcheck setup.sh
+
+  workflows:
+    name: Workflows
+    uses: stevehill1981/198x-workflows/.github/workflows/workflow-lint.yml@v1
+
+  pr-title:
+    name: PR title
+    if: github.event_name == 'pull_request'
+    uses: stevehill1981/198x-workflows/.github/workflows/pr-title.yml@v1
+
+  release:
+    name: Install a release (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        os:
+          - ubuntu-latest
+          - ubuntu-24.04-arm
+          - macos-latest
+          - macos-15-intel
+          - windows-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: Install a pinned release
+        id: setup
+        uses: ./
+        with:
+          version: 0.0.92
+      - name: Assemble the fixture and compare its bytes
+        shell: bash
+        run: |
+          asm198x --dialect pasmonext tests/fixture.asm -o fixture.bin
+          printf '\x3e\x01\xc9' > expected.bin
+          cmp fixture.bin expected.bin
+      - name: Check what the action reported
+        shell: bash
+        env:
+          VERSION: ${{ steps.setup.outputs.version }}
+          DIGEST: ${{ steps.setup.outputs.sha256 }}
+        run: |
+          [ "$VERSION" = asm198x-v0.0.92 ]
+          [ "${#DIGEST}" -eq 64 ]
+
+  latest:
+    name: Install the latest release
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: ./
+      - run: asm198x --dialect pasmonext tests/fixture.asm -o fixture.bin
+
+  digest:
+    name: Hold a release to a digest
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: Accept the archive's real digest
+        uses: ./
+        with:
+          version: 0.0.92
+          sha256: 658b37b1dd1a5dde460b5f16642155ece59b9187a9fab130e07300e9ea002296
+      # The control: the same check must refuse a digest that is wrong.
+      - name: Offer a wrong digest
+        id: wrong
+        continue-on-error: true
+        uses: ./
+        with:
+          version: 0.0.92
+          sha256: '0000000000000000000000000000000000000000000000000000000000000000'
+      - name: Require the wrong digest to have been refused
+        env:
+          OUTCOME: ${{ steps.wrong.outcome }}
+        run: '[ "$OUTCOME" = failure ]'
+
+  source:
+    name: Build from a commit
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: Build the commit tagged asm198x-v0.0.92
+        id: setup
+        uses: ./
+        with:
+          revision: 901007b32cc8620bb233dbb5bc8a2f48824e7cab
+      - run: asm198x --dialect pasmonext tests/fixture.asm -o fixture.bin
+      - name: Check what the action reported
+        env:
+          VERSION: ${{ steps.setup.outputs.version }}
+        run: '[ "$VERSION" = 901007b32cc8620bb233dbb5bc8a2f48824e7cab ]'
+
+  diagnostics:
+    name: Fail on a broken source file
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: ./
+        with:
+          version: 0.0.92
+      - name: Assemble a file with an error
+        id: broken
+        continue-on-error: true
+        run: asm198x --dialect pasmonext tests/broken.asm -o broken.bin
+      - name: Require the assembler to have failed
+        env:
+          OUTCOME: ${{ steps.broken.outcome }}
+        run: '[ "$OUTCOME" = failure ]'
