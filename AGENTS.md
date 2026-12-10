@@ -4,8 +4,8 @@
 
 The GitHub Action that installs Asm198x on a runner. See
 [`../AGENTS.md`](../AGENTS.md) for the Asm198x org container and
-[`../../AGENTS.md`](../../AGENTS.md) for umbrella context and cross-project
-rules. User-facing overview is in [`README.md`](README.md).
+the umbrella's project context (private; not part of this repository) for
+umbrella context and cross-project rules. User-facing overview is in [`README.md`](README.md).
 
 ## What this is
 
