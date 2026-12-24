@@ -17,8 +17,9 @@ It downloads the release built for the runner, checks it against a SHA-256
 digest, and adds it to the PATH. Assembler errors in later steps appear as
 annotations on the line that caused them.
 
-It runs on GitHub's Linux, macOS and Windows runners, on x86-64 and, for
-Linux and macOS, ARM64.
+It runs on GitHub's Linux, macOS and Windows runners: x86-64 and ARM64 on
+Linux, Apple silicon on macOS, and x86-64 on Windows. An Intel Mac runner can
+install Asm198x 0.0.106 and older; later versions have no package for it.
 
 ## Inputs
 
